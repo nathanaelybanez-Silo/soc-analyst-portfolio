@@ -1,0 +1,3 @@
+index=windows source="WinEventLog:Security" (EventCode=4624 OR EventCode=4672)
+NOT (TargetLogonId="0x3e7" AND LogonType=5 AND ProcessName="C:\\Windows\\System32\\services.exe")
+| stats count values(EventCode) as event_ids values(LogonType) as logon_types by Computer, TargetUserName, TargetLogonId, IpAddress
