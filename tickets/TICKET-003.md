@@ -1,8 +1,8 @@
 # TICKET-003: RDP Brute Force and Lateral Movement (Simulated Lab)
 
 - **Date:** 2026-12-12 to 2026-12-13
-- **Timer Limit:** 35m (two sittings)
-- **Time Spent:** 35m
+- **Timer Limit:** 35m 
+- **Time Spent:** 35m (two sittings)
 - **Verdict:** True Positive
 
 Simulated lab log using documentation IPs.
