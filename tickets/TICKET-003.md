@@ -1,33 +1,35 @@
-# TICKET-003: RDP Brute Force, Privileged Logon & Lateral Movement (Simulated Lab)
+# TICKET-003: RDP Brute Force and Lateral Movement (Simulated Lab)
 
-- **Date:** 2026-12-13
-- **Timer Limit:** 35m (split across two sessions)
+- **Date:** 2026-12-12 to 2026-12-13
+- **Timer Limit:** 35m (two sittings)
 - **Time Spent:** 35m
-- **Verdict:** True Positive (Confirmed Intrusion & Lateral Movement Attempt)
+- **Verdict:** True Positive
+
+Simulated lab log using documentation IPs.
 
 ## Manager Brief
-External IP `203.0.113.45` brute-forced the built-in `administrator` account on `HOST-GW01` over RDP (`LogonType=10`), authenticated under session `0x9f4a2` with `BUILTIN\Administrators` privileges, and stayed connected for 2 minutes 41 seconds. Before logging off, the session used explicit `svc_sql` credentials (`EventID=4648`) to connect to internal host `10.10.20.15` (`LogonType=3`). Priority is critical because privileged credentials and an internal server were exposed; block `203.0.113.45`, remove public RDP exposure, reset both accounts, and audit `10.10.20.15`.
+An external IP (`203.0.113.45`) guessed the `administrator` password on `HOST-GW01` over RDP and stayed logged in for 2 minutes 41 seconds. Before signing out, that session used `svc_sql` credentials to reach internal host `10.10.20.15`. Treat this as critical: block the source IP, pull RDP off the public internet, reset both passwords, and check `10.10.20.15`.
 
-## Evidence & Network Path
-- **Target Host:** `HOST-GW01` | **Secondary Host Pivoted To:** `10.10.20.15`
-- **Attacker Source IP:** `203.0.113.45` (climbing ephemeral TCP ports `51402` -> `51439` targeting RDP `3389`)
-- **Noise / Distractors Excluded:**
-  - `127.0.0.1` (`m.reyes`, `LogonType=2`): Local loopback console typos (`0xC000006A`).
-  - `198.51.100.19` (`svc_backup`, `LogonType=3`): Single failed network attempt with no follow-up logon.
-  - `NT AUTHORITY\SYSTEM` (`0x3e7`, `LogonType=5`): Routine `services.exe` startup.
-- **Correlated Attack Chain (`UTC`):**
-  1. `14:01:03Z` — `4625` on `admin` (`SubStatus=0xC0000064`, nonexistent user).
-  2. `14:01:05Z`–`14:01:12Z` — Four `4625` failures on `administrator` (`SubStatus=0xC000006A`, valid user / wrong password).
+## Evidence & Timeline (UTC)
+- **Hosts:** `HOST-GW01` -> `10.10.20.15`
+- **Source IP:** `203.0.113.45` (source ports climbed from `51402` to `51439` toward TCP `3389`)
+- **Filtered out as unrelated:**
+  - `127.0.0.1` (`m.reyes`, `LogonType=2`): local console password typos (`0xC000006A`).
+  - `198.51.100.19` (`svc_backup`, `LogonType=3`): one failed network login, no follow-up session.
+  - `NT AUTHORITY\SYSTEM` (`0x3e7`, `LogonType=5`): normal `services.exe` startup.
+- **Sequence:**
+  1. `14:01:03Z` — `4625` on `admin` (`0xC0000064`, account does not exist).
+  2. `14:01:05Z`–`14:01:12Z` — four `4625` failures on `administrator` (`0xC000006A`, account exists, wrong password).
   3. `14:01:14Z` — `4624` (`LogonType=10`, `TargetLogonId=0x9f4a2`), `4627` (`BUILTIN\Administrators`), and `4672` (`SeDebugPrivilege`, `SeImpersonatePrivilege`).
-  4. `14:02:40Z` — `4648` explicit-credential connection from `administrator` to `10.10.20.15` as `svc_sql` (`LogonType=3`).
-  5. `14:03:55Z` — `4634` logoff closing `0x9f4a2` (session duration: `2m 41s` / `161s`).
+  4. `14:02:40Z` — `4648` explicit credentials from `administrator` to `10.10.20.15` as `svc_sql` (`LogonType=3`).
+  5. `14:03:55Z` — `4634` logoff for `0x9f4a2` (`2m 41s` total).
 
-## Verdict & What Went Wrong
-- **Determination:** True Positive — confirmed external RDP compromise followed by lateral movement via `4648`.
-- **Mistakes Caught During Review:** Initially grouped `127.0.0.1` (loopback) and `198.51.100.19` (RFC 5737 test IP) as private LAN ranges, skipped `4625` and `4648` when listing the chain, attributed the `14:01:03Z` -> `14:01:05Z` change to port numbers rather than `SubStatus` (`0xC0000064` vs. `0xC000006A`), and miscalculated session length before correcting to `2m 41s`.
-- **CCNA & Security+ Concepts Refreshed:** Loopback (`127.0.0.0/8`) vs. RFC 1918 private (`10.0.0.0/8`) vs. RFC 5737 documentation ranges (`203.0.113.0/24`, `198.51.100.0/24`), ephemeral client ports to TCP `3389`, and lateral movement via explicit credentials (`4648`).
+## What Went Wrong / Call Made
+- At first I grouped `127.0.0.1` and `198.51.100.19` together as private IPs before checking that `127.0.0.0/8` is loopback and `198.51.100.19` was a separate failed external attempt.
+- I also missed `4625` and `4648` on my first pass of the chain, blamed the `14:01:03Z` -> `14:01:05Z` shift on port numbers instead of `SubStatus` (`0xC0000064` vs `0xC000006A`), and mis-added the session duration before recalculating `2m 41s`.
+- Called it a True Positive anyway because `4624` + `4627` + `4672` on `0x9f4a2` followed failed RDP logins and jumped straight into `4648` toward `10.10.20.15`.
 
-## Escalation & Next Steps
-- **Containment Action:** Block `203.0.113.45` on the edge firewall (Fortinet / WatchGuard / Cisco ASA), disable direct internet-facing TCP `3389` (move behind VPN + MFA), reset `administrator` and `svc_sql` passwords, and revoke active sessions.
-- **Detection Rule:** `rules/win_rdp_bruteforce_to_lateral.spl`
-- **Handoff Note:** Escalated to Tier 2 / Incident Response to inspect `10.10.20.15` for persistence, unauthorized SQL queries, or follow-on `4624`/`4648` activity.
+## Next Steps
+- **Containment:** Block `203.0.113.45` on the edge firewall (Fortinet, WatchGuard, or Cisco ASA), close public inbound TCP `3389` behind VPN + MFA, and reset `administrator` and `svc_sql` passwords.
+- **Follow-up check:** Review `10.10.20.15` for new scheduled tasks, accounts, or SQL activity.
+- **Detection rule:** `rules/win_rdp_bruteforce_to_lateral.spl` (note: `4648` does not always carry the original attacker `IpAddress`, so correlate `4648` on `Computer` + `SubjectUserName` during tuning).
