@@ -1,0 +1,7 @@
+index=windows source="WinEventLog:Security" (EventCode=4625 OR EventCode=4624 OR EventCode=4648)
+NOT (IpAddress="127.0.0.1" OR TargetLogonId="0x3e7")
+| stats count(eval(EventCode=4625)) as failed_logons
+        count(eval(EventCode=4624 AND LogonType=10)) as rdp_success
+        count(eval(EventCode=4648)) as explicit_creds
+        values(TargetUserName) as users by Computer, IpAddress
+| where failed_logons >= 4 AND (rdp_success >= 1 OR explicit_creds >= 1)
