@@ -8,3 +8,4 @@ Timed alert triage, multi-event log correlation, tuned detection rules, and plai
 |---|------|------------|------|---------|--------|
 | 01 | 2026-12-12 | Privileged Service Logon (`4624` / `4672`) | 15m | False Positive | [TICKET-001](tickets/TICKET-001.md) |
 | 02 | 2026-12-12 | Local Interactive Failed Logon (`4625`) | 12m | False Positive | [TICKET-002](tickets/TICKET-002.md) |
+| 03 | 2026-12-12-13| RDP Brute Force and Lateral Movement (`Simulated Lab`) | 35m | True Positive | [TICKET-003](tickets/TICKET-002.md) |
