@@ -1,0 +1,4 @@
+index=windows source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+(ParentImage="*\\WINWORD.EXE" OR ParentImage="*\\EXCEL.EXE" OR ParentImage="*\\POWERPNT.EXE")
+(Image="*\\powershell.exe" OR Image="*\\pwsh.exe" OR Image="*\\cmd.exe")
+| stats count values(CommandLine) as cmdlines values(ParentCommandLine) as parent_docs by Computer, User, ParentImage, Image
