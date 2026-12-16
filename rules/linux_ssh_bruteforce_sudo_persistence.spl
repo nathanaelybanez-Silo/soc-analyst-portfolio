@@ -1,0 +1,7 @@
+index=main sourcetype="linux_secure" (process=sshd OR process=useradd OR "sudo:")
+(Failed OR Accepted OR useradd OR "/etc/shadow")
+| stats count(eval(like(_raw, "%Failed password%"))) as failed_ssh
+        count(eval(like(_raw, "%Accepted %"))) as accepted_ssh
+        count(eval(like(_raw, "%useradd%") OR like(_raw, "%/etc/shadow%"))) as priv_actions
+        values(_raw) as events by host
+| where failed_ssh >= 3 AND (accepted_ssh >= 1 OR priv_actions >= 1)
